@@ -25,6 +25,14 @@ I built it because the app I was using started charging for the real-time lyrics
   Activity card (the `.small` activity family) and a regular widget. The widget gets the
   whole song's line timings as a WidgetKit timeline, so iOS moves it from line to line on
   schedule even if the app gets suspended. Both use a color sampled from the album art.
+- **Few updates.** iOS rations how often an app can update a card, and slows it down once
+  that runs out. So each update carries the next 8 lines, and the card moves through them by
+  itself: the lines are stacked, and each is masked by a system progress bar that drains just
+  as the line ends, which iOS animates without the app. Blurred and enlarged, that's a fade.
+  The app only sends more on a skip, seek, or pause, or when the lines are running out.
+  In the background iOS needs several seconds to draw a full stack, so a skip sends a quick
+  2-line card first and the rest a few seconds later.
+  Word-by-word mode still sends an update per word, so it can still get slowed down.
 - **Background updates.** iOS suspends apps soon after you leave them, which would freeze the
   card. The app plays silent audio mixed with Spotify's (it never interrupts it) so it can
   keep pushing new lines. That's fine for personal use but would not pass App Store review.

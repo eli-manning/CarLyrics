@@ -218,6 +218,7 @@ final class LyricsEngine: ObservableObject {
             }
         }
         status = .loading
+        loadingSince = Date()
         tick(force: true)
         lyricsTask = Task {
             var found: Lyrics?
@@ -292,7 +293,7 @@ final class LyricsEngine: ObservableObject {
         guard Date().timeIntervalSince(lastHeartbeat) > 60 else { return }
         lastHeartbeat = Date()
         let state = UIApplication.shared.applicationState == .background ? "background" : "foreground"
-        Diagnostics.log("alive (\(state)), playing: \(isPlaying), card: \(activity.isActive), line: \(currentIndex.map(String.init) ?? "-"), location: \(location.isRunning)")
+        Diagnostics.log("alive (\(state)), playing: \(isPlaying), card: \(activity.isActive) (\(activity.updateCount) updates), line: \(currentIndex.map(String.init) ?? "-"), location: \(location.isRunning)")
     }
 
     // MARK: Line tracking
@@ -304,8 +305,51 @@ final class LyricsEngine: ObservableObject {
         if idx != currentIndex || lit != litWords || force {
             currentIndex = idx
             litWords = lit
-            if activity.isActive { activity.update(activityState()) }
         }
+        guard activity.isActive else { return }
+        // A lookup usually takes a second. Wait for it rather than draw the card twice.
+        if status == .loading, Date() < loadingSince.addingTimeInterval(2) { return }
+        if force || cardIsWrong {
+            activity.update(activityState(lines: Self.quickLines))
+            // Let that one get drawn first; sent sooner, the full stack slows it down.
+            nextRefill = Date().addingTimeInterval(4)
+        } else if cardIsRunningOut, Date() >= nextRefill {
+            // Same start time as the card already has, not a freshly measured one a few
+            // milliseconds off, so nothing visible changes and iOS doesn't animate it.
+            var more = activityState(lines: Self.fullLines)
+            if let shown = activity.shownState { more.songStart = shown.songStart }
+            activity.update(more)
+            nextRefill = Date().addingTimeInterval(4)
+        }
+    }
+
+    // The card moves through its lines on its own, so it only needs an update when what it
+    // was told no longer holds, or it's nearly out of lines. In the background iOS takes
+    // around half a second to draw a card with a line or two but several seconds for a full
+    // stack. So a skip sends a small card first, and the full stack follows while that one
+    // is showing. iOS also kills the widget at 30 MB, which rules out many more lines.
+    private static let quickLines = 2
+    private static let fullLines = 8
+    private static let refillWhenLeft = 3
+    private var nextRefill = Date.distantPast
+    private var loadingSince = Date.distantPast
+
+    /// A skip, pause, seek, or anything else that makes the card show the wrong thing.
+    private var cardIsWrong: Bool {
+        guard let shown = activity.shownState else { return true }
+        let fresh = activityState(lines: 1)
+        if shown.title != fresh.title || shown.isPlaying != fresh.isPlaying
+            || shown.litWords != fresh.litWords || shown.tintHex != fresh.tintHex { return true }
+        // While paused only the current line shows.
+        guard isPlaying, shown.litWords == nil else { return shown.lines.first?.start != fresh.lines.first?.start }
+        // A seek. Polls disagree by a few tenths of a second, which isn't worth an update.
+        return abs(shown.songStart.timeIntervalSince(fresh.songStart)) > 0.6
+    }
+
+    private var cardIsRunningOut: Bool {
+        guard isPlaying, litWords == nil, status == .found, let last = lyrics?.lines.last,
+              let shown = activity.shownState, let shownLast = shown.lines.last, shownLast.start < last.time else { return false }
+        return position >= shown.lines[max(0, shown.lines.count - Self.refillWhenLeft)].start
     }
 
     /// Start and end of line `i`, in song seconds.
@@ -321,45 +365,35 @@ final class LyricsEngine: ObservableObject {
         return WordTiming.starts(text, lineStart: bounds.start, lineEnd: bounds.end).filter { $0 <= pos }.count
     }
 
-    private func activityState() -> LyricsActivityAttributes.ContentState {
+    private func activityState(lines count: Int = 2) -> LyricsActivityAttributes.ContentState {
         guard let track else { return .idle }
-        let now = Date()
-        let pos = position
-        let songStart = now.addingTimeInterval(-pos)
-        let songEnd = songStart.addingTimeInterval(track.duration)
-
-        func text(_ i: Int) -> String {
-            guard let lines = lyrics?.lines, lines.indices.contains(i) else { return "" }
-            return lines[i].text
-        }
-
-        let lines = lyrics?.lines ?? []
-        var current: String, previous = "", next = ""
-        var lineStart = now, lineEnd = now.addingTimeInterval(1)
+        typealias Line = LyricsActivityAttributes.ContentState.Line
+        let duration = track.duration
+        var upcoming: [Line]
 
         switch status {
-        case .loading: current = "Looking up lyrics…"
-        case .notFound: current = "Couldn't find lyrics for this one"
-        case .instrumental: current = "Instrumental"
-        case .idle: current = "Waiting for a song"
+        case .loading: upcoming = [Line(text: "Looking up lyrics…", start: 0, end: duration)]
+        case .notFound: upcoming = [Line(text: "Couldn't find lyrics for this one", start: 0, end: duration)]
+        case .instrumental: upcoming = [Line(text: "Instrumental", start: 0, end: duration)]
+        case .idle: upcoming = [Line(text: "Waiting for a song", start: 0, end: duration)]
         case .found:
-            if let i = currentIndex {
-                current = text(i); previous = text(i - 1); next = text(i + 1)
-                lineStart = songStart.addingTimeInterval(lines[i].time)
-                lineEnd = i + 1 < lines.count ? songStart.addingTimeInterval(lines[i + 1].time) : songEnd
-            } else {
-                current = "♪"; next = text(0)
-                lineEnd = lines.first.map { songStart.addingTimeInterval($0.time) } ?? songEnd
+            let lines = lyrics?.lines ?? []
+            let first = lyrics?.index(at: position)
+            upcoming = lines.indices.dropFirst(first ?? 0).prefix(count).map { i in
+                Line(text: lines[i].text, start: lines[i].time, end: lineBounds(i)?.end ?? duration)
+            }
+            // Lines with the same timestamp: only the last one would ever be seen.
+            let visible = upcoming.filter { $0.end > $0.start }
+            if !visible.isEmpty { upcoming = visible }
+            if first == nil {
+                upcoming.insert(Line(text: "♪", start: 0, end: lines.first?.time ?? duration), at: 0)
             }
         }
 
-        return .init(
-            title: track.title, artist: track.artistLine,
-            previousLine: previous, currentLine: current, nextLine: next,
-            isPlaying: isPlaying, isSynced: lyrics?.isSynced ?? true,
-            lineStart: lineStart, lineEnd: max(lineEnd, lineStart.addingTimeInterval(0.5)),
-            songStart: songStart, songEnd: songEnd, tintHex: tintHex,
+        return LyricsActivityAttributes.ContentState(
+            title: track.title, artist: track.artistLine, isPlaying: isPlaying, lines: upcoming,
+            songStart: Date().addingTimeInterval(-position), duration: duration, tintHex: tintHex,
             litWords: status == .found && currentIndex != nil ? litWords : nil
-        )
+        ).fittingSizeLimit()
     }
 }

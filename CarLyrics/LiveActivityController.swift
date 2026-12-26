@@ -7,11 +7,15 @@ import UIKit
 final class LiveActivityController {
     /// Picks up a card left over from a previous launch, so it can be updated or hidden.
     private var activity = Activity<LyricsActivityAttributes>.activities.first { $0.activityState == .active }
+    private var pendingUpdate: Task<Void, Never>?
     private var lastState: LyricsActivityAttributes.ContentState?
     /// When the current card was started and how many updates it has had. iOS rations a
     /// card's updates, and once they run out it only redraws every ~10 seconds.
     private(set) var startedAt = Date()
-    private var updateCount = 0
+    private(set) var updateCount = 0
+
+    /// What the card is showing, so the engine can tell when it needs new lines.
+    var shownState: LyricsActivityAttributes.ContentState? { isActive ? lastState : nil }
 
     var isActive: Bool { activity?.activityState == .active }
     var areActivitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
@@ -42,8 +46,15 @@ final class LiveActivityController {
     func update(_ state: LyricsActivityAttributes.ContentState) {
         guard let activity, state != lastState else { return }
         lastState = state
-        updateCount += 1
-        Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
+        // One at a time and in order, so an older state can't land after a newer one. If
+        // several pile up (new song, then its color, then its lyrics), only the last goes out.
+        let previous = pendingUpdate
+        pendingUpdate = Task {
+            await previous?.value
+            guard state == self.lastState, activity.id == self.activity?.id else { return }
+            self.updateCount += 1
+            await activity.update(ActivityContent(state: state, staleDate: nil))
+        }
     }
 
     /// Swaps in a fresh card so its updates aren't rationed. The old card is only ended
@@ -51,7 +62,7 @@ final class LiveActivityController {
     /// only works inside a LiveActivityIntent (tapping the card).
     @discardableResult
     func renew(with state: LyricsActivityAttributes.ContentState) -> Bool {
-        guard let old = activity else { return false }
+        guard activity != nil else { return false }
         let appState = UIApplication.shared.applicationState.rawValue
         let age = Int(Date().timeIntervalSince(startedAt) / 60)
         do {
@@ -68,13 +79,15 @@ final class LiveActivityController {
         lastState = state
         startedAt = Date()
         updateCount = 0
-        Task { await old.end(nil, dismissalPolicy: .immediate) }
+        // Every other card, not just the last one, so none are left behind in CarPlay.
+        let stale = Activity<LyricsActivityAttributes>.activities.filter { $0.id != activity?.id }
+        Task { for a in stale { await a.end(nil, dismissalPolicy: .immediate) } }
         return true
     }
 
     func end() {
         let all = Activity<LyricsActivityAttributes>.activities
-        if !all.isEmpty { Diagnostics.log("card ended") }
+        if !all.isEmpty { Diagnostics.log("card ended after \(Int(Date().timeIntervalSince(startedAt) / 60)) min, \(updateCount) updates") }
         activity = nil
         lastState = nil
         Task { for a in all { await a.end(nil, dismissalPolicy: .immediate) } }
