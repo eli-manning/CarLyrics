@@ -220,8 +220,16 @@ final class LyricsEngine: ObservableObject {
         status = .loading
         tick(force: true)
         lyricsTask = Task {
-            let found = await LyricsService.lyrics(for: newTrack)
+            var found: Lyrics?
+            // A dropped connection isn't "no lyrics", so keep trying while the song is on.
+            while !Task.isCancelled {
+                do { found = try await LyricsService.lyrics(for: newTrack); break } catch {
+                    Diagnostics.log("lyrics lookup failed, retrying: \(error.localizedDescription)")
+                    try? await Task.sleep(for: .seconds(4))
+                }
+            }
             guard !Task.isCancelled, newTrack == self.track else { return }
+            Diagnostics.log("lyrics: \(found == nil ? "none" : found!.isInstrumental ? "instrumental" : found!.isSynced ? "timed" : "untimed") for \(newTrack.title) by \(newTrack.artistLine)")
             self.lyrics = found
             self.status = found == nil ? .notFound : (found!.isInstrumental ? .instrumental : .found)
             self.tick(force: true)

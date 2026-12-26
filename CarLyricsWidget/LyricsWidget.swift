@@ -69,7 +69,7 @@ enum WidgetLookup {
         }) else { return nil }
         guard let track = snap.track else { return Result(song: nil) }
 
-        let lyrics = await LyricsService.lyrics(for: track)
+        let lyrics = try? await LyricsService.lyrics(for: track)
         var tint = Color.defaultTintHex
         if previous?.title == track.title, let old = previous?.tintHex {
             tint = old

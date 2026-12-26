@@ -27,6 +27,7 @@ struct Lyrics {
 /// Lyrics from LRCLIB (https://lrclib.net) — free, open, no API key.
 enum LyricsService {
     private struct Record: Decodable {
+        let trackName: String?
         let duration: Double?
         let instrumental: Bool?
         let plainLyrics: String?
@@ -35,39 +36,52 @@ enum LyricsService {
 
     private static var cache: [String: Lyrics] = [:]
 
-    static func lyrics(for track: SpotifyTrack) async -> Lyrics? {
+    /// nil means LRCLIB doesn't have the song. Throws if it couldn't be reached.
+    static func lyrics(for track: SpotifyTrack) async throws -> Lyrics? {
         if let hit = cache[track.id] { return hit }
-        let result = await lookup(track)
+        let result = try await lookup(track)
         if let result { cache[track.id] = result }
         return result
     }
 
-    private static func lookup(_ track: SpotifyTrack) async -> Lyrics? {
+    private static func lookup(_ track: SpotifyTrack) async throws -> Lyrics? {
         let artist = track.artists.first ?? ""
         let seconds = Int(track.duration.rounded())
+        /// Lyrics without timings, used only if no timed version turns up.
+        var untimed: Lyrics?
 
         // 1. Exact signature match.
-        if let rec: Record = await get("get", [
+        if let rec: Record = try await get("get", [
             "track_name": track.title, "artist_name": artist,
             "album_name": track.album, "duration": "\(seconds)",
         ]), let lyrics = build(rec, duration: track.duration) {
-            return lyrics
+            if lyrics.isSynced { return lyrics }
+            untimed = lyrics
         }
 
         // 2. Search with a cleaned-up title, prefer synced + closest duration.
         let cleaned = cleanTitle(track.title)
         for query in [["track_name": cleaned, "artist_name": artist], ["q": "\(cleaned) \(artist)"]] {
-            guard let results: [Record] = await get("search", query), !results.isEmpty else { continue }
+            guard let results: [Record] = try await get("search", query), !results.isEmpty else { continue }
             let ranked = results
                 .filter { abs(($0.duration ?? track.duration) - track.duration) < 8 }
-                .sorted { a, b in
-                    let aSynced = a.syncedLyrics?.isEmpty == false, bSynced = b.syncedLyrics?.isEmpty == false
-                    if aSynced != bSynced { return aSynced }
-                    return abs((a.duration ?? 0) - track.duration) < abs((b.duration ?? 0) - track.duration)
-                }
-            for rec in ranked { if let lyrics = build(rec, duration: track.duration) { return lyrics } }
+                // The free-text search also matches other songs by the same artist.
+                .filter { sameTitle($0.trackName, cleaned) }
+                .sorted { abs(($0.duration ?? 0) - track.duration) < abs(($1.duration ?? 0) - track.duration) }
+                .compactMap { build($0, duration: track.duration) }
+            if let timed = ranked.first(where: { $0.isSynced && !$0.isInstrumental }) { return timed }
+            untimed = untimed ?? ranked.first { !$0.isInstrumental } ?? ranked.first
         }
-        return nil
+        return untimed
+    }
+
+    private static func sameTitle(_ a: String?, _ b: String) -> Bool {
+        func key(_ s: String) -> String {
+            cleanTitle(s).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+        }
+        guard let a else { return true }
+        let x = key(a), y = key(b)
+        return x == y || x.isEmpty || y.isEmpty || x.hasPrefix(y) || y.hasPrefix(x)
     }
 
     private static func build(_ rec: Record, duration: TimeInterval) -> Lyrics? {
@@ -118,14 +132,18 @@ enum LyricsService {
         return t.trimmingCharacters(in: .whitespaces)
     }
 
-    private static func get<T: Decodable>(_ path: String, _ params: [String: String]) async -> T? {
+    /// nil if LRCLIB has no match; throws if the request itself failed.
+    private static func get<T: Decodable>(_ path: String, _ params: [String: String]) async throws -> T? {
         var comps = URLComponents(string: "https://lrclib.net/api/\(path)")!
         comps.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
         var req = URLRequest(url: comps.url!)
         req.setValue("CarLyrics/1.0 (personal iOS app)", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 10
-        guard let (data, response) = try? await URLSession.shared.data(for: req),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200: return try? JSONDecoder().decode(T.self, from: data)
+        case 429, 500...: throw URLError(.badServerResponse)
+        default: return nil
+        }
     }
 }
