@@ -30,6 +30,7 @@
 		8D42C86FCC71BC9BC645FA10 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CEE377E6DBFAC838B0B39A9 /* Config.swift */; };
 		9FD1B665BFA731DCE91DED11 /* WordTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 418CAB7CBA3CC98B2440667D /* WordTiming.swift */; };
 		A1AE24D265E2326AB60145AC /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF8BE70CF00CE1FBAD9D9B15 /* LyricsService.swift */; };
+		B52A7F3D510516885F440C83 /* CardDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0561ADC6D6A7F260CD9AD36E /* CardDemo.swift */; };
 		B5C67960337B68C041952568 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF8BE70CF00CE1FBAD9D9B15 /* LyricsService.swift */; };
 		B69B7CC1837981E0BB1A645D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AEEE32790827C71F7BCD9F31 /* Assets.xcassets */; };
 		C0E521FB329335673913B7D0 /* BackgroundKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6700376D3D3975A308935962 /* BackgroundKeepAlive.swift */; };
@@ -68,6 +69,7 @@
 
 /* Begin PBXFileReference section */
 		0431E0ED0E530CB3D2074A47 /* SpotifyAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyAPI.swift; sourceTree = "<group>"; };
+		0561ADC6D6A7F260CD9AD36E /* CardDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDemo.swift; sourceTree = "<group>"; };
 		0A220FAB5530FB57B9C679CA /* ArtworkPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkPalette.swift; sourceTree = "<group>"; };
 		134372745DA0313D83BF4580 /* LyricsLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsLiveActivity.swift; sourceTree = "<group>"; };
 		17D2130A95163B57C8724D44 /* CarLyricsWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CarLyricsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -96,7 +98,7 @@
 		E0972B9E8C8EB3C5E1A186B5 /* LiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityController.swift; sourceTree = "<group>"; };
 		E3C465B6137E640653D51F50 /* LyricsActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsActivityAttributes.swift; sourceTree = "<group>"; };
 		EC24411FCA4EBF931207891E /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
-		"TEMP_67D5097B-60D0-412F-8894-1D22E82FFB21" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_74D47C90-3FDF-41A3-B294-34BC7A235DAA" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +142,7 @@
 				AEEE32790827C71F7BCD9F31 /* Assets.xcassets */,
 				6700376D3D3975A308935962 /* BackgroundKeepAlive.swift */,
 				8C4194E79336F90701933426 /* BackgroundLocation.swift */,
+				0561ADC6D6A7F260CD9AD36E /* CardDemo.swift */,
 				6D63B7C0B74F1C62F11C695C /* CarLyrics.entitlements */,
 				5210E13650B295ADF15BE701 /* CarLyricsApp.swift */,
 				7CEE377E6DBFAC838B0B39A9 /* Config.swift */,
@@ -178,10 +181,10 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
-		"TEMP_269F917A-DBC6-48CC-804C-6C8697C13166" /* CarLyrics */ = {
+		"TEMP_DE0E151C-AC6D-4BD1-A1A0-CB22B4770020" /* CarLyrics */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_67D5097B-60D0-412F-8894-1D22E82FFB21" /* Base.xcconfig */,
+				"TEMP_74D47C90-3FDF-41A3-B294-34BC7A235DAA" /* Base.xcconfig */,
 			);
 			path = CarLyrics;
 			sourceTree = "<group>";
@@ -291,6 +294,7 @@
 				C0E521FB329335673913B7D0 /* BackgroundKeepAlive.swift in Sources */,
 				412F276457CC1C327C39B5EE /* BackgroundLocation.swift in Sources */,
 				7E240AB4DACF0B940AEDC53E /* CarLyricsApp.swift in Sources */,
+				B52A7F3D510516885F440C83 /* CardDemo.swift in Sources */,
 				8D42C86FCC71BC9BC645FA10 /* Config.swift in Sources */,
 				447748D977C7480E0EB3EC97 /* Diagnostics.swift in Sources */,
 				E6C0821D1EEEB5B84D1E7C0B /* LiveActivityController.swift in Sources */,
@@ -339,7 +343,7 @@
 /* Begin XCBuildConfiguration section */
 		23CB6163D1568275BF42DECE /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_67D5097B-60D0-412F-8894-1D22E82FFB21" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_74D47C90-3FDF-41A3-B294-34BC7A235DAA" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -453,7 +457,7 @@
 		};
 		B661031D5EB55CE710244241 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_67D5097B-60D0-412F-8894-1D22E82FFB21" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_74D47C90-3FDF-41A3-B294-34BC7A235DAA" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

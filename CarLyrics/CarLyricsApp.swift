@@ -25,6 +25,12 @@ struct CarLyricsApp: App {
             .onOpenURL { auth.handle($0) }
         }
         .onChange(of: scenePhase) { _, phase in
+            #if DEBUG
+            if CardDemo.isOn {
+                if phase == .active { Task { await CardDemo.run() } }
+                return
+            }
+            #endif
             switch phase {
             case .active: engine.appBecameActive()
             case .background: engine.appEnteredBackground()
